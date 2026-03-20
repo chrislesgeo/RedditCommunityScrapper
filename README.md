@@ -1,211 +1,157 @@
-# Reddit Community Scraper
+﻿# Reddit Community Scraper
 
-A modular Python scraper that extracts top communities from Reddit search results for app keywords.
+A Python scraper that extracts top Reddit communities for app keywords using Selenium, then enriches results with subreddit metadata.
 
 ## Features
 
-- **Selenium-based** browsing to handle dynamic JS rendering
-- **Automatic anti-bot handling** - pauses for captcha on first query, then continues
-- **Single browser session** - reuses same window across multiple apps
-- **Parallel metadata enrichment** - fetches subscriber counts, descriptions, dates, weekly visitors in parallel
-- **Modular architecture** - separate concerns in different files for easy maintenance and extension
+- Selenium-based browsing for dynamic Reddit pages
+- Manual captcha flow on first query, then reuses the same browser session
+- Multi-app scraping in one run
+- Parallel metadata enrichment via Reddit `about.json`
+- CSV export for all scraped rows
+- App list loaded from `apps.txt`
 
 ## Project Structure
 
-```
+```text
 projectResearch/
-├── config.py           # Configuration: APP_LIST, URLs, CSS selectors, timeouts
-├── browser_manager.py  # Selenium Chrome driver creation and setup
-├── dom_helpers.py      # DOM parsing utilities (safe text/href extraction)
-├── metadata.py         # Fetches subreddit metadata from about.json API
-├── scraper.py          # Main scraping logic and workflow orchestration
-├── output.py           # Formatted table output and display
-├── main.py             # CLI entry point and orchestrator
-├── __init__.py         # Package initialization
+├── apps.txt            # App keywords (one per line)
+├── config.py           # Constants, selectors, timeouts, app-list loader
+├── utils.py            # Chrome setup + DOM extraction helpers
+├── scraper.py          # Scraping workflow, metadata fetch, table output
+├── main.py             # CLI entry point + CSV export
 ├── requirements.txt    # Python dependencies
-├── README.md           # This file
-└── scrapper2.py        # Legacy monolithic version (deprecated)
+└── README.md           # Documentation
 ```
 
 ## Installation
 
-1. **Python 3.9+** required
+1. Use Python 3.9+.
+2. Install dependencies:
 
-2. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+pip install -r requirements.txt
+```
 
-3. **Customize apps** (optional):
-   Edit `config.py` and modify `APP_LIST`:
-   ```python
-   APP_LIST = [
-       "instagram",
-       "discord",
-       "python",        # Add more here
-       "gaming",
-   ]
-   ```
+3. Put app names in `apps.txt` (one per line):
+
+```text
+instagram
+discord
+ChatGPT
+```
+
+Optional notes for `apps.txt`:
+- Empty lines are ignored.
+- Lines starting with `#` are treated as comments.
 
 ## Usage
 
-### Basic - Use default apps from config
+### Run with apps from `apps.txt`
+
 ```bash
 python main.py
 ```
 
-### Specific apps
+### Run specific apps from CLI (overrides `apps.txt`)
+
 ```bash
 python main.py instagram discord youtube
 ```
 
-### Custom limits and options
+### Save CSV with a custom file name
+
 ```bash
-python main.py linkedin github --limit 50 --scrolls 5
+python main.py --csv results.csv
 ```
 
-### Headless mode (no visible browser)
+### Adjust limits
+
+```bash
+python main.py --limit 50 --scrolls 5
+```
+
+### Headless mode
+
 ```bash
 python main.py --headless
 ```
 
 ### Full help
+
 ```bash
 python main.py --help
 ```
 
+## CSV Output
+
+By default, results are saved to:
+
+```text
+scrape_results.csv
+```
+
+Use `--csv` to change the output path.
+
+### CSV Columns
+
+- `app`
+- `name`
+- `title`
+- `url`
+- `description`
+- `subscribers`
+- `weekly_visitors`
+- `created_date`
+
 ## How It Works
 
-1. **Configuration** (`config.py`)
-   - Defines APP_LIST, CSS selectors, URLs, timeouts
-   - Edit this file to customize scraper behavior
-
-2. **Browser Management** (`browser_manager.py`)
-   - Creates Chrome WebDriver with anti-detection features
-   - Configures window size, user agent, headless mode
-
-3. **DOM Parsing** (`dom_helpers.py`)
-   - Extracts community names, URLs, descriptions from page
-   - Uses fallback selectors for robustness
-
-4. **Metadata Enrichment** (`metadata.py`)
-   - Calls Reddit's `/r/{subreddit}/about.json` API
-   - Fetches accurate subscriber counts, creation dates, weekly visitors
-   - Parallelized for speed
-
-5. **Scraping Orchestration** (`scraper.py`)
-   - Navigates to Reddit search page
-   - Handles captcha (pauses on first app, skips for subsequent)
-   - Scrolls to load more results
-   - Extracts and enriches data
-
-6. **Output Formatting** (`output.py`)
-   - Displays results in aligned table format
-   - Columns: Subreddit | Description | Subscribers | Weekly Visitors | Created
-
-7. **Main Entry Point** (`main.py`)
-   - Parses CLI arguments
-   - Manages single browser instance across all apps
-   - Handles errors gracefully
-
-## Output Example
-
-```
-INSTAGRAM - Top 10 Communities
-=====================================================================
-Subreddit            | Description                  | Subscribers | Weekly Visitors | Created   
----------------------------------------------------------------------
-Instagram            | The un-official subreddit... | 1034549     | N/A             | 2011-03-30
-InstagramMarketing   | All things White Hat...      | 328497      | N/A             | 2017-02-08
-ExposingInstagramLife| The best tips and tools...   | 12865       | N/A             | 2018-12-30
-```
-
-## Data Fields
-
-Each community contains:
-
-- **name** - Subreddit name (e.g., "instagram")
-- **title** - Full title (e.g., "r/instagram")
-- **url** - Reddit URL
-- **description** - Community description
-- **subscribers** - Subscriber count
-- **weekly_visitors** - Active accounts last week
-- **created_date** - Creation date (YYYY-MM-DD format)
+1. `main.py` loads apps from `apps.txt` (unless apps are provided via CLI).
+2. A single Chrome session is created and reused.
+3. For each app query:
+   - Navigate to Reddit search.
+   - Solve captcha manually if prompted (first query typically).
+   - Extract subreddit candidates from result cards/links.
+   - Enrich each subreddit using `/r/{subreddit}/about.json` in parallel.
+4. Print formatted table in terminal.
+5. Write all collected rows to CSV.
 
 ## Troubleshooting
 
-### "Captcha challenge" appears
-- Solve it in the browser window that opens
-- Press Enter in terminal when done
-- Subsequent apps will continue automatically
+### Captcha appears
 
-### "No results found"
-- Check your internet connection
-- Verify the app name is correct
-- Try with `--scrolls 5` to load more results
+- Solve it in the opened browser window.
+- Press Enter in terminal after solving.
+- Subsequent app queries continue in the same session.
 
-### Chrome driver errors
+### No results
+
+- Try increasing scroll depth: `--scrolls 5`
+- Confirm the app keyword is valid.
+- Check network connectivity.
+
+### Browser/WebDriver issues
+
 ```bash
-pip install --upgrade selenium webdriver-manager
+pip install --upgrade selenium
 ```
 
-### Performance tips
-- Start with `--limit 10` to test
-- Use `--headless` for faster execution
-- `--scrolls 3` is usually sufficient
+## Notes
 
-## Extending the Scraper
-
-### Add a new app
-Edit `config.py`:
-```python
-APP_LIST = [
-    "instagram",
-    "discord",
-    "my_new_app",  # Add here
-]
-```
-
-Then run:
-```bash
-python main.py
-```
-
-### Modify CSS selectors
-If Reddit's DOM changes, update selectors in `config.py`:
-```python
-RESULT_SELECTORS = [
-    "div.new-selector",    # Add new selector here
-    "div[data-testid='subreddit-result']",
-    "faceplate-search-result",
-]
-```
-
-### Add custom metadata fields
-Edit `metadata.py` and add to `fetch_subreddit_metadata()` return dict.
+- `scrapper2.py` is a legacy file and not the main entry point.
+- Use `main.py` for current workflow.
 
 ## Requirements
 
 - Python 3.9+
-- Selenium 4.0+
-- Google Chrome browser installed
-- Internet connection
-- Reddit accessible (not blocked)
-
-## Known Limitations
-
-- Reddit may show "prove you're human" captcha on first request (requires manual interaction)
-- Weekly visitor data shows "N/A" for some subreddits (Reddit API limitation)
-- Headless mode cannot interact with captcha (use headed mode for first run)
+- Selenium 4+
+- Google Chrome installed
+- Internet access
 
 ## License
 
 MIT
 
-## Author
-
-Chris
-
 ---
 
-**Last Updated**: March 20, 2026
+Last updated: March 20, 2026
